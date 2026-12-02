@@ -169,7 +169,7 @@
         {{ kbs }}
       </div>
       <div
-        v-if="self.lastOptions?.bufferDebug && bufferInfo"
+        v-if="self.width >= 325 && self.lastOptions?.bufferDebug && bufferInfo"
         class="v3d-control v3d-control-text v3d-buffer-debug"
       >
         <span>{{ bufferLabel }}</span>
