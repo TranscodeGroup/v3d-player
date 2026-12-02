@@ -706,7 +706,7 @@ const playTitle = computed(() => {
 })
 
 const vIfTime = computed(() => {
-  return self.close.id > 0 && self.close.time < 10000
+  return self.close.id > 0 && self.close.time <= 60000
 })
 
 const vIfPause = computed(() => {
@@ -1612,13 +1612,8 @@ const status = () => {
 
 const checkClose = () => {
   self.close.time = self.close.time - 1000
-  if (self.close.time <= 10000) {
-    // < 10 秒 显示倒计时
-
-    if (self.close.time <= 0) {
-      // 时间到
-      close()
-    }
+  if (self.close.time <= 0) {
+    close()
   }
 }
 
@@ -1911,17 +1906,22 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     position: absolute;
     left: 0;
     top: 0;
-    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0;
     margin: 10px;
-    width: 20px;
-    height: 20px;
-    border-radius: 11px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
     text-align: center;
     background-color: #666;
     opacity: 0.9;
     color: #0f0;
-    line-height: 20px;
+    line-height: 1;
     font-size: 14px;
+    font-variant-numeric: tabular-nums;
     font-weight: 600;
     font-family: Verdana, Geneva, Tahoma, sans-serif;
     text-shadow: #000 1px 0 0, #000 0 1px 0, #000 -1px 0 0, #000 0 -1px 0;
