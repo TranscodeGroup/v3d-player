@@ -2008,9 +2008,8 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-buffer-debug {
-      width: 160px;
-      padding: 0 6px;
-      text-align: right;
+      padding: 0 4px;
+      text-align: left;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -2019,7 +2018,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
 
       .v3d-buffer-value {
         display: inline-block;
-        width: 5ch;
+        width: 4ch;
         text-align: right;
       }
     }
