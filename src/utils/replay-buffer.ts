@@ -14,6 +14,7 @@ export interface BufferInfo {
 interface BufferOptions {
   seconds?: number
   debug?: boolean
+  observe?: () => boolean
   autoplay?: boolean
   isUserPaused: () => boolean
   onUpdate: (info: BufferInfo) => void
@@ -50,10 +51,10 @@ export function flvConfig(option: V3dPlayerOptions) {
   return Object.assign(
     {
       enableStashBuffer: false,
-      fixAudioTimestampGap: true,
-      liveBufferLatencyChasing: !prebuffer,
-      liveBufferLatencyChasingOnPaused: !prebuffer,
-      liveSync: !prebuffer && option.isLive
+      fixAudioTimestampGap: false,
+      liveBufferLatencyChasing: false,
+      liveBufferLatencyChasingOnPaused: false,
+      liveSync: false
     },
     prebuffer
       ? {
@@ -76,7 +77,7 @@ export function createReplayBuffer(
   options: BufferOptions
 ) {
   const target = prebufferDuration(options.seconds)
-  if (!target && !options.debug) return null
+  if (!target && !options.debug && !options.observe) return null
 
   const listeners: Array<[string, EventListener]> = []
   const state = {
@@ -102,7 +103,7 @@ export function createReplayBuffer(
     listeners.push([event, callback])
   }
   const update = () => {
-    if (destroyed) return
+    if (destroyed || (!target && !options.debug && !options.observe?.())) return
     const snapshot = {
       currentTime: video.currentTime,
       aheadSeconds: bufferedAhead(video),

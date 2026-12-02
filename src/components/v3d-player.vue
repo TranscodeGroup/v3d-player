@@ -169,7 +169,11 @@
         {{ kbs }}
       </div>
       <div
-        v-if="self.width >= 450 && self.lastOptions?.bufferDebug && bufferInfo"
+        v-if="
+          self.width >= 500 &&
+          (props.showBufferInfo || self.lastOptions?.bufferDebug) &&
+          bufferInfo
+        "
         class="v3d-control v3d-control-text v3d-buffer-debug"
       >
         <span>{{ bufferLabel }}</span>
@@ -360,6 +364,10 @@ const emit = defineEmits([
 ])
 
 const props = defineProps({
+  showBufferInfo: {
+    type: Boolean,
+    default: false
+  },
   allowPause: {
     type: Boolean,
     default: true
@@ -639,17 +647,20 @@ const isReady = computed(() => {
   return self.status === 0
 })
 
-const isLoading = computed(() => {
-  return (
-    (self.status > 0 && self.status < 3) ||
-    (self.status === 3 &&
-      self.lastOptions?.prebufferLoading === true &&
-      !!bufferInfo.value?.targetSeconds &&
-      !bufferInfo.value.hasPlayed &&
-      !bufferInfo.value.failed &&
-      !bufferInfo.value.ended)
-  )
-})
+const isInitialPrebuffer = computed(
+  () =>
+    self.status > 0 &&
+    self.status <= 3 &&
+    self.lastOptions?.prebufferLoading === true &&
+    !!bufferInfo.value?.targetSeconds &&
+    !bufferInfo.value.hasPlayed &&
+    !bufferInfo.value.failed &&
+    !bufferInfo.value.ended
+)
+
+const isLoading = computed(
+  () => (self.status > 0 && self.status < 3) || isInitialPrebuffer.value
+)
 
 const isError = computed(() => {
   return self.status === 4
@@ -1127,6 +1138,7 @@ const createFlvPlayer = (
   replayBuffer = createReplayBuffer(video, {
     seconds: option.prebufferSeconds,
     debug: option.bufferDebug,
+    observe: () => props.showBufferInfo,
     autoplay,
     onPlayIntent: () => {
       self.paused = false
@@ -2022,7 +2034,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
 
       .v3d-buffer-value {
         display: inline-block;
-        width: 4ch;
+        min-width: 3ch;
         text-align: right;
       }
     }
