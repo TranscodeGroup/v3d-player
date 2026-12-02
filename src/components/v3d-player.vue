@@ -172,7 +172,11 @@
         v-if="self.lastOptions?.bufferDebug && bufferInfo"
         class="v3d-control v3d-control-text v3d-buffer-debug"
       >
-        {{ bufferText }}
+        <span>{{ bufferLabel }}</span>
+        <span class="v3d-buffer-value">
+          {{ bufferInfo.aheadSeconds.toFixed(1) }}
+        </span>
+        <span>s / {{ bufferInfo.targetSeconds }} s</span>
       </div>
       <button
         v-if="vIfRecord"
@@ -670,17 +674,12 @@ const showBar = computed(() => {
   return self.duration > 0 && self.status === 3
 })
 
-const bufferText = computed(() => {
-  const label =
-    props.lang === 'zh-cn'
-      ? '缓冲'
-      : props.lang === 'th'
-      ? 'บัฟเฟอร์'
-      : 'Buffer'
-  const info = bufferInfo.value
-  return info
-    ? `${label} ${info.aheadSeconds.toFixed(1)} s / ${info.targetSeconds} s`
-    : ''
+const bufferLabel = computed(() => {
+  return props.lang === 'zh-cn'
+    ? '缓冲'
+    : props.lang === 'th'
+    ? 'บัฟเฟอร์'
+    : 'Buffer'
 })
 
 const statusCls = computed(() => {
@@ -2009,10 +2008,20 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-buffer-debug {
+      width: 160px;
       padding: 0 6px;
+      text-align: right;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-variant-numeric: tabular-nums;
       pointer-events: none;
+
+      .v3d-buffer-value {
+        display: inline-block;
+        width: 5ch;
+        text-align: right;
+      }
     }
 
     .v3d-control-info {
