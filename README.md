@@ -213,3 +213,27 @@ build
 ``` bash
 npm run build
 ```
+
+### FLV 预缓冲
+
+`play()` 新增以下可选参数（重新播放生效）：
+
+- `prebufferSeconds`：预缓冲秒数，默认 0 关闭。按当前位置连续可播放时长计算，首次播放、卡顿和跳转后等待达标。
+- `prebufferLoading`：默认 false。启用后，首次缓冲完成并真正开始播放才隐藏启动页；后续缓冲不会重新显示启动页。
+- `bufferDebug`：默认 false。显示缓存时长，并每秒输出 `[REPLAY_BUFFER]` 日志。
+- `isLive`：默认 true。录像 FLV 可设为 false。
+- `mpegtsConfig`：底层 mpegts.js 配置；可覆盖追帧等设置，流类型仍由 `isLive` 决定。
+
+预缓冲开启时，默认关闭自动追帧和倍速追赶，避免提前消耗缓存。手工暂停不会自动恢复；文件明确下载完成后允许播放不足目标时长的尾段。MP4 / HLS 保持原有播放流程。
+
+```js
+player.play({
+  src: 'https://example.com/live.flv',
+  autoplay: true,
+  prebufferSeconds: 5,
+  prebufferLoading: true,
+  bufferDebug: true
+})
+```
+
+回归检查：`node --test tests/*.test.cjs`。

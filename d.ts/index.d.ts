@@ -93,6 +93,11 @@ export interface RecordParam {
 }
 
 export interface V3dPlayerOptions {
+  prebufferSeconds?: number
+  prebufferLoading?: boolean
+  bufferDebug?: boolean
+  isLive?: boolean
+  mpegtsConfig?: Record<string, unknown>
   autoplay?: boolean
   autoRate?: RateParam
   closeTime?: number

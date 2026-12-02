@@ -26,6 +26,12 @@
         </template>
       </template>
     </div>
+    <div
+      v-if="self.lastOptions?.bufferDebug && bufferInfo"
+      class="v3d-buffer-debug"
+    >
+      {{ bufferText }}
+    </div>
     <div class="v3d-video" ref="refVideo"></div>
     <div class="v3d-time" v-if="vIfTime">
       {{ self.close.time / 1000 }}
@@ -282,6 +288,15 @@ import { V3dPlayerEvents, V3dPlayerOptions } from '../../d.ts'
 import { merge, time2Str } from '../utils/utils'
 import i18n from './i18n'
 import mpegts from 'mpegts.js'
+import {
+  createReplayBuffer,
+  flvConfig,
+  prebufferDuration,
+  type BufferInfo
+} from '../utils/replay-buffer'
+
+let replayBuffer: ReturnType<typeof createReplayBuffer> = null
+const bufferInfo = ref<BufferInfo>()
 
 // 插槽
 const slots = useSlots()
@@ -574,7 +589,11 @@ const defaultOption = {
   duration: 0,
   startTime: 0,
   loading: false,
-  deskMode: true
+  deskMode: true,
+  isLive: true,
+  prebufferSeconds: 0,
+  prebufferLoading: false,
+  bufferDebug: false
 }
 
 const btnRecCls = computed(() => {
@@ -617,7 +636,15 @@ const isReady = computed(() => {
 })
 
 const isLoading = computed(() => {
-  return self.status > 0 && self.status < 3
+  return (
+    (self.status > 0 && self.status < 3) ||
+    (self.status === 3 &&
+      self.lastOptions?.prebufferLoading === true &&
+      !!bufferInfo.value?.targetSeconds &&
+      !bufferInfo.value.hasPlayed &&
+      !bufferInfo.value.failed &&
+      !bufferInfo.value.ended)
+  )
 })
 
 const isError = computed(() => {
@@ -643,7 +670,21 @@ const showBar = computed(() => {
   return self.duration > 0 && self.status === 3
 })
 
+const bufferText = computed(() => {
+  const label =
+    props.lang === 'zh-cn'
+      ? '缓冲'
+      : props.lang === 'th'
+      ? 'บัฟเฟอร์'
+      : 'Buffer'
+  const info = bufferInfo.value
+  return info
+    ? `${label} ${info.aheadSeconds.toFixed(1)} s / ${info.targetSeconds} s`
+    : ''
+})
+
 const statusCls = computed(() => {
+  if (isLoading.value) return ''
   switch (self.status) {
     case 0:
       return ''
@@ -763,6 +804,10 @@ const createPlayer = (option: V3dPlayerOptions) => {
     type = 'customHls'
     opts.record = false
   }
+  const autoplay = opts.autoplay
+  const prebuffer =
+    type === 'flv' && prebufferDuration(opts.prebufferSeconds) > 0
+  if (prebuffer) self.paused = !autoplay
   opts.container = refVideo.value
   opts.video = {
     // 指定视频播放链接
@@ -775,7 +820,7 @@ const createPlayer = (option: V3dPlayerOptions) => {
         mpegts.LoggingControl.enableWarn = opts.debug ? true : false
         mpegts.LoggingControl.enableError = opts.debug ? true : false
         self.video = video
-        createFlvPlayer(video, option)
+        createFlvPlayer(video, opts, autoplay)
       },
       customHls: (video: HTMLMediaElement) => {
         const hls = new Hls({
@@ -815,7 +860,10 @@ const createPlayer = (option: V3dPlayerOptions) => {
   }
   // 初始化视频对象
   self.lastOptions = opts
-  self.player = new Dplayer(opts as DPlayerOptions)
+  self.player = new Dplayer({
+    ...opts,
+    autoplay: prebuffer ? false : autoplay
+  } as DPlayerOptions)
   // 不显示工具栏 在移动端时明显
   self.player.controller.hide()
   // 下载插件
@@ -848,6 +896,7 @@ const createPlayer = (option: V3dPlayerOptions) => {
       self.player &&
       self.lastOptions &&
       self.lastOptions.live &&
+      !replayBuffer?.state.waiting &&
       !self.paused
     ) {
       self.player.transition = false
@@ -940,8 +989,8 @@ const createPlayer = (option: V3dPlayerOptions) => {
 
   //self.player.play()
 
-  if (self.lastOptions.autoplay) {
-    if (WeixinJSBridge) {
+  if (self.lastOptions.autoplay && !prebuffer) {
+    if (typeof WeixinJSBridge !== 'undefined') {
       WeixinJSBridge.invoke('getNetworkType', {}, function () {
         alert('getNetworkType')
         self.player?.video.play()
@@ -977,7 +1026,11 @@ const currentUrl = () => {
   return ret
 }
 
-const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
+const createFlvPlayer = (
+  video: HTMLMediaElement,
+  option: V3dPlayerOptions,
+  autoplay?: boolean
+) => {
   if (!mpegts.getFeatureList().mseLivePlayback) {
     console.warn('mse no support')
     return
@@ -986,17 +1039,12 @@ const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
     {
       type: 'mse',
       url: video.src,
-      isLive: true,
+      isLive: option.isLive,
       cors: true,
       withCredentials: false,
       hasAudio: option.hasAudio
     },
-    {
-      // 启用IO存储缓冲区。如果您需要实时流播放的实时（最小延迟），则设置为false
-      enableStashBuffer: false,
-      // 禁用音视频同步
-      fixAudioTimestampGap: false
-    }
+    flvConfig(option)
   )
   flvPlayer.on(mpegts.Events.ERROR, (errType, errDetails, e) => {
     // this.status = 4
@@ -1055,6 +1103,8 @@ const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
       }
     }
 
+    if (replayBuffer?.state.waiting) return
+
     if (self.lastFrame === 0) {
       self.lastFrame = info.decodedFrames
       return
@@ -1075,6 +1125,34 @@ const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
     }
   })
   flvPlayer.attachMediaElement(video)
+  replayBuffer = createReplayBuffer(video, {
+    seconds: option.prebufferSeconds,
+    debug: option.bufferDebug,
+    autoplay,
+    onPlayIntent: () => {
+      self.paused = false
+    },
+    isUserPaused: () => self.paused,
+    play: () => video.play(),
+    onUpdate: info => {
+      bufferInfo.value = info
+      video
+        .closest('.dplayer')
+        ?.classList.toggle(
+          'v3d-buffer-quiet',
+          info.targetSeconds > 0 &&
+            info.hasPlayed &&
+            !info.userPaused &&
+            !info.failed &&
+            !info.ended
+        )
+    }
+  })
+  const controller = replayBuffer
+  if (controller)
+    flvPlayer.on(mpegts.Events.LOADING_COMPLETE, () =>
+      controller.loadingComplete()
+    )
   flvPlayer.load()
 
   self.flv = flvPlayer
@@ -1092,6 +1170,8 @@ const onDestroy = () => {
   if (self.player) {
     self.player.on('destroy', () => {
       if (self.flv) {
+        replayBuffer?.destroy()
+        replayBuffer = null
         self.flv.unload()
         self.flv.detachMediaElement()
         self.flv.destroy()
@@ -1197,7 +1277,8 @@ const doTimeUpdate = () => {
       if (
         self.lastOptions &&
         self.lastOptions.autoRate &&
-        self.lastOptions.autoRate.enabled
+        self.lastOptions.autoRate.enabled &&
+        !prebufferDuration(self.lastOptions.prebufferSeconds)
       ) {
         // 当前播放时间
         const cur = currentTime()
@@ -1216,6 +1297,9 @@ const doTimeUpdate = () => {
 }
 
 const closePlayer = () => {
+  replayBuffer?.destroy()
+  replayBuffer = null
+  bufferInfo.value = undefined
   if (self.player) {
     // 如果在录像中 需要停止录像功能
     if (self.fetcher && self.fetcher.fetching) {
@@ -1426,7 +1510,8 @@ const order = () => {
 const pause = () => {
   if (self.player) {
     self.paused = true
-    self.player.pause()
+    if (replayBuffer) replayBuffer.requestPause()
+    else self.player.pause()
   }
 }
 
@@ -1601,12 +1686,15 @@ const rateChange = (isFast: boolean) => {
  */
 const toggle = () => {
   if (self.player && self.status === 3) {
-    if (props.allowPause && !self.player.paused) {
+    if (props.allowPause && !self.paused) {
       self.paused = true
     } else {
       self.paused = false
     }
-    self.player.toggle()
+    if (replayBuffer) {
+      if (self.paused) replayBuffer.requestPause()
+      else replayBuffer.requestPlay()
+    } else self.player.toggle()
   }
 }
 
@@ -1808,6 +1896,23 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     .v3d-loading {
       display: none !important;
     }
+  }
+
+  .dplayer.v3d-buffer-quiet .dplayer-bezel,
+  .dplayer.v3d-buffer-quiet .dplayer-mobile-play {
+    display: none !important;
+  }
+
+  .v3d-buffer-debug {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    z-index: 6;
+    padding: 6px 10px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    font-size: 14px;
+    pointer-events: none;
   }
 
   .v3d-video {
