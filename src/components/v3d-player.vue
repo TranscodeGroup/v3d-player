@@ -2004,11 +2004,14 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-control-speed {
-      width: 55px;
+      width: auto;
+      padding: 0 4px;
+      white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
 
     .v3d-buffer-debug {
+      width: auto;
       padding: 0 4px;
       text-align: left;
       white-space: nowrap;
