@@ -49,7 +49,7 @@
         <span class="v3d-light"></span>
         <svg
           v-if="!self.paused"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -64,7 +64,7 @@
         </svg>
         <svg
           v-if="self.paused"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -92,7 +92,7 @@
         <span class="v3d-light"></span>
         <svg
           v-if="!self.muted"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -104,7 +104,7 @@
         </svg>
         <svg
           v-if="self.muted"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -128,7 +128,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1239 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -148,7 +148,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1239 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -189,7 +189,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -210,7 +210,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -230,7 +230,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -250,7 +250,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -1979,7 +1979,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       .v3d-light {
         box-shadow: 0 0 8px 8px rgba(255, 255, 255, 0.5);
       }
-      .svg-footer {
+      .v3d-svg-footer {
         transform: scale(1.05);
         path {
           fill: #ddd;
@@ -1991,7 +1991,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       .v3d-light {
         box-shadow: 0 0 8px 8px rgba(255, 255, 255, 0.5);
       }
-      .svg-footer {
+      .v3d-svg-footer {
         transform: scale(0.95);
         path {
           fill: #eee;
@@ -2054,7 +2054,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-fetching {
-      .svg-footer {
+      .v3d-svg-footer {
         path {
           fill: #f00 !important;
         }
@@ -2070,7 +2070,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-button {
-      .svg-footer {
+      .v3d-svg-footer {
         path {
           fill: #eee;
         }
@@ -2078,7 +2078,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-button:hover {
-      .svg-footer {
+      .v3d-svg-footer {
         background-color: transparent;
         path {
           fill: #fff;
@@ -2087,7 +2087,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-button:active {
-      .svg-footer {
+      .v3d-svg-footer {
         background-color: transparent;
         path {
           fill: #fff;
@@ -2150,7 +2150,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
   }
 
-  .svg-footer {
+  .v3d-svg-footer {
     width: 16px;
     height: 16px;
     display: block !important;
