@@ -1948,6 +1948,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     width: 100%;
     background: $footerColor;
     display: none;
+    align-items: center;
     z-index: 4;
     transition: background-color 0.1s ease-in-out;
 
@@ -1957,6 +1958,8 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       margin: 0;
       padding: 0;
       height: 100%;
+      min-height: 0;
+      box-sizing: border-box;
       flex: none;
       color: #aaa;
       font-size: 12px;
@@ -1966,7 +1969,9 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       background: 0 0;
       border: none;
       cursor: pointer;
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       text-transform: none;
       text-decoration: none;
       transition: none;
@@ -2141,7 +2146,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
   .svg-footer {
     width: 16px;
     height: 16px;
-    display: inline !important;
+    display: block !important;
     path {
       transition: fill 0.1s;
       fill: #aaa;
