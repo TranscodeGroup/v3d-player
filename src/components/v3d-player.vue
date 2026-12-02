@@ -26,12 +26,6 @@
         </template>
       </template>
     </div>
-    <div
-      v-if="self.lastOptions?.bufferDebug && bufferInfo"
-      class="v3d-buffer-debug"
-    >
-      {{ bufferText }}
-    </div>
     <div class="v3d-video" ref="refVideo"></div>
     <div class="v3d-time" v-if="vIfTime">
       {{ self.close.time / 1000 }}
@@ -173,6 +167,12 @@
         class="v3d-control v3d-control-text v3d-control-speed"
       >
         {{ kbs }}
+      </div>
+      <div
+        v-if="self.lastOptions?.bufferDebug && bufferInfo"
+        class="v3d-control v3d-control-text v3d-buffer-debug"
+      >
+        {{ bufferText }}
       </div>
       <button
         v-if="vIfRecord"
@@ -1903,18 +1903,6 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     display: none !important;
   }
 
-  .v3d-buffer-debug {
-    position: absolute;
-    right: 10px;
-    top: 10px;
-    z-index: 6;
-    padding: 6px 10px;
-    background: rgba(0, 0, 0, 0.7);
-    color: white;
-    font-size: 14px;
-    pointer-events: none;
-  }
-
   .v3d-video {
     z-index: 3;
   }
@@ -2018,6 +2006,13 @@ $footerAlarm: rgba(255, 30, 30, 60%);
 
     .v3d-control-speed {
       width: 55px;
+    }
+
+    .v3d-buffer-debug {
+      padding: 0 6px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
     }
 
     .v3d-control-info {
