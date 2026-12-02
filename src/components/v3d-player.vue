@@ -874,6 +874,7 @@ const createPlayer = (option: V3dPlayerOptions) => {
     ...opts,
     autoplay: prebuffer ? false : autoplay
   } as DPlayerOptions)
+  self.player.transition = !!opts.loading
   // 不显示工具栏 在移动端时明显
   self.player.controller.hide()
   // 下载插件
@@ -909,8 +910,14 @@ const createPlayer = (option: V3dPlayerOptions) => {
       !replayBuffer?.state.waiting &&
       !self.paused
     ) {
-      self.player.transition = false
-      self.player.play()
+      const player = self.player
+      const transition = player.transition
+      player.transition = false
+      try {
+        player.play()
+      } finally {
+        player.transition = transition
+      }
     }
   })
   // 错误 播放mp4/m3u8时可以捕获 flv不行
@@ -1151,7 +1158,8 @@ const createFlvPlayer = (
         .closest('.dplayer')
         ?.classList.toggle(
           'v3d-buffer-quiet',
-          info.targetSeconds > 0 &&
+          !option.loading &&
+            info.targetSeconds > 0 &&
             info.hasPlayed &&
             !info.userPaused &&
             !info.failed &&
@@ -1698,8 +1706,18 @@ const toggle = () => {
       self.paused = false
     }
     if (replayBuffer) {
-      if (self.paused) replayBuffer.requestPause()
-      else replayBuffer.requestPlay()
+      // DPlayer 的 true 参数只更新界面，媒体播放仍由缓冲控制器管理。
+      const player = self.player as Dplayer & {
+        play(syncOnly: boolean): void
+        pause(syncOnly: boolean): void
+      }
+      if (self.paused) {
+        player.pause(true)
+        replayBuffer.requestPause()
+      } else {
+        player.play(true)
+        replayBuffer.requestPlay()
+      }
     } else self.player.toggle()
   }
 }
