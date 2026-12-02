@@ -2005,6 +2005,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
 
     .v3d-control-speed {
       width: 55px;
+      font-variant-numeric: tabular-nums;
     }
 
     .v3d-buffer-debug {
