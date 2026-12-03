@@ -884,10 +884,24 @@ const createPlayer = (option: V3dPlayerOptions) => {
 
   onDestroy()
 
-  // 自动播放状态也要隐藏
-  self.player.on('playing' as DPlayerEvents, () => {
-    if (self.player) {
-      self.player.controller.setAutoHide()
+  // 原生自动播放绕过 DPlayer.play()，首帧出画后补一次播放反馈。
+  const feedbackPlayer = self.player as Dplayer & {
+    bezel: { switch(icon: string): void }
+  }
+  let firstPlaying = true
+  feedbackPlayer.on('playing' as DPlayerEvents, () => {
+    feedbackPlayer.controller.setAutoHide()
+    if (firstPlaying) {
+      firstPlaying = false
+      if (
+        autoplay &&
+        feedbackPlayer.transition &&
+        !refVideo.value?.querySelector('.dplayer-mobile')
+      ) {
+        feedbackPlayer.bezel.switch(
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+        )
+      }
     }
     // console.log(self.flv._transmuxer._controller)
     // self.flv._transmuxer._controller._demuxer._audioMetadata = null
