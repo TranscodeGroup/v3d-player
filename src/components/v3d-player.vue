@@ -49,7 +49,7 @@
         <span class="v3d-light"></span>
         <svg
           v-if="!self.paused"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -64,7 +64,7 @@
         </svg>
         <svg
           v-if="self.paused"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -92,7 +92,7 @@
         <span class="v3d-light"></span>
         <svg
           v-if="!self.muted"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -104,7 +104,7 @@
         </svg>
         <svg
           v-if="self.muted"
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -128,7 +128,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1239 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -148,7 +148,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1239 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -168,6 +168,20 @@
       >
         {{ kbs }}
       </div>
+      <div
+        v-if="
+          self.width >= 500 &&
+          (props.showBufferInfo || self.lastOptions?.bufferDebug) &&
+          bufferInfo
+        "
+        class="v3d-control v3d-control-text v3d-buffer-debug"
+      >
+        <span>{{ bufferLabel }}</span>
+        <span class="v3d-buffer-value">
+          {{ bufferInfo.aheadSeconds.toFixed(1) }}
+        </span>
+        <span>s / {{ bufferInfo.targetSeconds }} s</span>
+      </div>
       <button
         v-if="vIfRecord"
         class="v3d-control v3d-button v3d-record"
@@ -179,7 +193,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -200,7 +214,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -220,7 +234,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -240,7 +254,7 @@
       >
         <span class="v3d-light"></span>
         <svg
-          class="svg-footer"
+          class="v3d-svg-footer"
           viewBox="0 0 1024 1024"
           version="1.1"
           xmlns="http://www.w3.org/2000/svg"
@@ -282,6 +296,15 @@ import { V3dPlayerEvents, V3dPlayerOptions } from '../../d.ts'
 import { merge, time2Str } from '../utils/utils'
 import i18n from './i18n'
 import mpegts from 'mpegts.js'
+import {
+  createReplayBuffer,
+  flvConfig,
+  prebufferDuration,
+  type BufferInfo
+} from '../utils/replay-buffer'
+
+let replayBuffer: ReturnType<typeof createReplayBuffer> = null
+const bufferInfo = ref<BufferInfo>()
 
 // 插槽
 const slots = useSlots()
@@ -341,6 +364,10 @@ const emit = defineEmits([
 ])
 
 const props = defineProps({
+  showBufferInfo: {
+    type: Boolean,
+    default: false
+  },
   allowPause: {
     type: Boolean,
     default: true
@@ -574,7 +601,11 @@ const defaultOption = {
   duration: 0,
   startTime: 0,
   loading: false,
-  deskMode: true
+  deskMode: true,
+  isLive: true,
+  prebufferSeconds: 0,
+  prebufferLoading: false,
+  bufferDebug: false
 }
 
 const btnRecCls = computed(() => {
@@ -616,9 +647,20 @@ const isReady = computed(() => {
   return self.status === 0
 })
 
-const isLoading = computed(() => {
-  return self.status > 0 && self.status < 3
-})
+const isInitialPrebuffer = computed(
+  () =>
+    self.status > 0 &&
+    self.status <= 3 &&
+    self.lastOptions?.prebufferLoading === true &&
+    !!bufferInfo.value?.targetSeconds &&
+    !bufferInfo.value.hasPlayed &&
+    !bufferInfo.value.failed &&
+    !bufferInfo.value.ended
+)
+
+const isLoading = computed(
+  () => (self.status > 0 && self.status < 3) || isInitialPrebuffer.value
+)
 
 const isError = computed(() => {
   return self.status === 4
@@ -643,7 +685,16 @@ const showBar = computed(() => {
   return self.duration > 0 && self.status === 3
 })
 
+const bufferLabel = computed(() => {
+  return props.lang === 'zh-cn'
+    ? '缓冲'
+    : props.lang === 'th'
+    ? 'บัฟเฟอร์'
+    : 'Buffer'
+})
+
 const statusCls = computed(() => {
+  if (isLoading.value) return ''
   switch (self.status) {
     case 0:
       return ''
@@ -666,7 +717,7 @@ const playTitle = computed(() => {
 })
 
 const vIfTime = computed(() => {
-  return self.close.id > 0 && self.close.time < 10000
+  return self.close.id > 0 && self.close.time <= 60000
 })
 
 const vIfPause = computed(() => {
@@ -763,6 +814,10 @@ const createPlayer = (option: V3dPlayerOptions) => {
     type = 'customHls'
     opts.record = false
   }
+  const autoplay = opts.autoplay
+  const prebuffer =
+    type === 'flv' && prebufferDuration(opts.prebufferSeconds) > 0
+  if (prebuffer) self.paused = !autoplay
   opts.container = refVideo.value
   opts.video = {
     // 指定视频播放链接
@@ -775,7 +830,7 @@ const createPlayer = (option: V3dPlayerOptions) => {
         mpegts.LoggingControl.enableWarn = opts.debug ? true : false
         mpegts.LoggingControl.enableError = opts.debug ? true : false
         self.video = video
-        createFlvPlayer(video, option)
+        createFlvPlayer(video, opts, autoplay)
       },
       customHls: (video: HTMLMediaElement) => {
         const hls = new Hls({
@@ -815,7 +870,11 @@ const createPlayer = (option: V3dPlayerOptions) => {
   }
   // 初始化视频对象
   self.lastOptions = opts
-  self.player = new Dplayer(opts as DPlayerOptions)
+  self.player = new Dplayer({
+    ...opts,
+    autoplay: prebuffer ? false : autoplay
+  } as DPlayerOptions)
+  self.player.transition = !!opts.loading
   // 不显示工具栏 在移动端时明显
   self.player.controller.hide()
   // 下载插件
@@ -825,10 +884,24 @@ const createPlayer = (option: V3dPlayerOptions) => {
 
   onDestroy()
 
-  // 自动播放状态也要隐藏
-  self.player.on('playing' as DPlayerEvents, () => {
-    if (self.player) {
-      self.player.controller.setAutoHide()
+  // 原生自动播放绕过 DPlayer.play()，首帧出画后补一次播放反馈。
+  const feedbackPlayer = self.player as Dplayer & {
+    bezel: { switch(icon: string): void }
+  }
+  let firstPlaying = true
+  feedbackPlayer.on('playing' as DPlayerEvents, () => {
+    feedbackPlayer.controller.setAutoHide()
+    if (firstPlaying) {
+      firstPlaying = false
+      if (
+        autoplay &&
+        feedbackPlayer.transition &&
+        !refVideo.value?.querySelector('.dplayer-mobile')
+      ) {
+        feedbackPlayer.bezel.switch(
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+        )
+      }
     }
     // console.log(self.flv._transmuxer._controller)
     // self.flv._transmuxer._controller._demuxer._audioMetadata = null
@@ -848,10 +921,17 @@ const createPlayer = (option: V3dPlayerOptions) => {
       self.player &&
       self.lastOptions &&
       self.lastOptions.live &&
+      !replayBuffer?.state.waiting &&
       !self.paused
     ) {
-      self.player.transition = false
-      self.player.play()
+      const player = self.player
+      const transition = player.transition
+      player.transition = false
+      try {
+        player.play()
+      } finally {
+        player.transition = transition
+      }
     }
   })
   // 错误 播放mp4/m3u8时可以捕获 flv不行
@@ -940,8 +1020,8 @@ const createPlayer = (option: V3dPlayerOptions) => {
 
   //self.player.play()
 
-  if (self.lastOptions.autoplay) {
-    if (WeixinJSBridge) {
+  if (self.lastOptions.autoplay && !prebuffer) {
+    if (typeof WeixinJSBridge !== 'undefined') {
       WeixinJSBridge.invoke('getNetworkType', {}, function () {
         alert('getNetworkType')
         self.player?.video.play()
@@ -977,7 +1057,11 @@ const currentUrl = () => {
   return ret
 }
 
-const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
+const createFlvPlayer = (
+  video: HTMLMediaElement,
+  option: V3dPlayerOptions,
+  autoplay?: boolean
+) => {
   if (!mpegts.getFeatureList().mseLivePlayback) {
     console.warn('mse no support')
     return
@@ -986,17 +1070,12 @@ const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
     {
       type: 'mse',
       url: video.src,
-      isLive: true,
+      isLive: option.isLive,
       cors: true,
       withCredentials: false,
       hasAudio: option.hasAudio
     },
-    {
-      // 启用IO存储缓冲区。如果您需要实时流播放的实时（最小延迟），则设置为false
-      enableStashBuffer: false,
-      // 禁用音视频同步
-      fixAudioTimestampGap: false
-    }
+    flvConfig(option)
   )
   flvPlayer.on(mpegts.Events.ERROR, (errType, errDetails, e) => {
     // this.status = 4
@@ -1055,6 +1134,8 @@ const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
       }
     }
 
+    if (replayBuffer?.state.waiting) return
+
     if (self.lastFrame === 0) {
       self.lastFrame = info.decodedFrames
       return
@@ -1075,6 +1156,36 @@ const createFlvPlayer = (video: HTMLMediaElement, option: V3dPlayerOptions) => {
     }
   })
   flvPlayer.attachMediaElement(video)
+  replayBuffer = createReplayBuffer(video, {
+    seconds: option.prebufferSeconds,
+    debug: option.bufferDebug,
+    observe: () => props.showBufferInfo,
+    autoplay,
+    onPlayIntent: () => {
+      self.paused = false
+    },
+    isUserPaused: () => self.paused,
+    play: () => video.play(),
+    onUpdate: info => {
+      bufferInfo.value = info
+      video
+        .closest('.dplayer')
+        ?.classList.toggle(
+          'v3d-buffer-quiet',
+          !option.loading &&
+            info.targetSeconds > 0 &&
+            info.hasPlayed &&
+            !info.userPaused &&
+            !info.failed &&
+            !info.ended
+        )
+    }
+  })
+  const controller = replayBuffer
+  if (controller)
+    flvPlayer.on(mpegts.Events.LOADING_COMPLETE, () =>
+      controller.loadingComplete()
+    )
   flvPlayer.load()
 
   self.flv = flvPlayer
@@ -1092,6 +1203,8 @@ const onDestroy = () => {
   if (self.player) {
     self.player.on('destroy', () => {
       if (self.flv) {
+        replayBuffer?.destroy()
+        replayBuffer = null
         self.flv.unload()
         self.flv.detachMediaElement()
         self.flv.destroy()
@@ -1197,7 +1310,8 @@ const doTimeUpdate = () => {
       if (
         self.lastOptions &&
         self.lastOptions.autoRate &&
-        self.lastOptions.autoRate.enabled
+        self.lastOptions.autoRate.enabled &&
+        !prebufferDuration(self.lastOptions.prebufferSeconds)
       ) {
         // 当前播放时间
         const cur = currentTime()
@@ -1216,6 +1330,9 @@ const doTimeUpdate = () => {
 }
 
 const closePlayer = () => {
+  replayBuffer?.destroy()
+  replayBuffer = null
+  bufferInfo.value = undefined
   if (self.player) {
     // 如果在录像中 需要停止录像功能
     if (self.fetcher && self.fetcher.fetching) {
@@ -1426,7 +1543,8 @@ const order = () => {
 const pause = () => {
   if (self.player) {
     self.paused = true
-    self.player.pause()
+    if (replayBuffer) replayBuffer.requestPause()
+    else self.player.pause()
   }
 }
 
@@ -1528,13 +1646,8 @@ const status = () => {
 
 const checkClose = () => {
   self.close.time = self.close.time - 1000
-  if (self.close.time <= 10000) {
-    // < 10 秒 显示倒计时
-
-    if (self.close.time <= 0) {
-      // 时间到
-      close()
-    }
+  if (self.close.time <= 0) {
+    close()
   }
 }
 
@@ -1601,12 +1714,25 @@ const rateChange = (isFast: boolean) => {
  */
 const toggle = () => {
   if (self.player && self.status === 3) {
-    if (props.allowPause && !self.player.paused) {
+    if (props.allowPause && !self.paused) {
       self.paused = true
     } else {
       self.paused = false
     }
-    self.player.toggle()
+    if (replayBuffer) {
+      // DPlayer 的 true 参数只更新界面，媒体播放仍由缓冲控制器管理。
+      const player = self.player as Dplayer & {
+        play(syncOnly: boolean): void
+        pause(syncOnly: boolean): void
+      }
+      if (self.paused) {
+        player.pause(true)
+        replayBuffer.requestPause()
+      } else {
+        player.play(true)
+        replayBuffer.requestPlay()
+      }
+    } else self.player.toggle()
   }
 }
 
@@ -1810,6 +1936,11 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
   }
 
+  .dplayer.v3d-buffer-quiet .dplayer-bezel,
+  .dplayer.v3d-buffer-quiet .dplayer-mobile-play {
+    display: none !important;
+  }
+
   .v3d-video {
     z-index: 3;
   }
@@ -1819,17 +1950,22 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     position: absolute;
     left: 0;
     top: 0;
-    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0;
     margin: 10px;
-    width: 20px;
-    height: 20px;
-    border-radius: 11px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
     text-align: center;
     background-color: #666;
     opacity: 0.9;
     color: #0f0;
-    line-height: 20px;
+    line-height: 1;
     font-size: 14px;
+    font-variant-numeric: tabular-nums;
     font-weight: 600;
     font-family: Verdana, Geneva, Tahoma, sans-serif;
     text-shadow: #000 1px 0 0, #000 0 1px 0, #000 -1px 0 0, #000 0 -1px 0;
@@ -1843,6 +1979,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     width: 100%;
     background: $footerColor;
     display: none;
+    align-items: center;
     z-index: 4;
     transition: background-color 0.1s ease-in-out;
 
@@ -1852,6 +1989,8 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       margin: 0;
       padding: 0;
       height: 100%;
+      min-height: 0;
+      box-sizing: border-box;
       flex: none;
       color: #aaa;
       font-size: 12px;
@@ -1861,7 +2000,9 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       background: 0 0;
       border: none;
       cursor: pointer;
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       text-transform: none;
       text-decoration: none;
       transition: none;
@@ -1882,7 +2023,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       .v3d-light {
         box-shadow: 0 0 8px 8px rgba(255, 255, 255, 0.5);
       }
-      .svg-footer {
+      .v3d-svg-footer {
         transform: scale(1.05);
         path {
           fill: #ddd;
@@ -1894,7 +2035,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
       .v3d-light {
         box-shadow: 0 0 8px 8px rgba(255, 255, 255, 0.5);
       }
-      .svg-footer {
+      .v3d-svg-footer {
         transform: scale(0.95);
         path {
           fill: #eee;
@@ -1907,7 +2048,27 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-control-speed {
-      width: 55px;
+      width: auto;
+      padding: 0 4px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .v3d-buffer-debug {
+      width: auto;
+      padding: 0 4px;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+
+      .v3d-buffer-value {
+        display: inline-block;
+        min-width: 3ch;
+        text-align: right;
+      }
     }
 
     .v3d-control-info {
@@ -1937,7 +2098,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-fetching {
-      .svg-footer {
+      .v3d-svg-footer {
         path {
           fill: #f00 !important;
         }
@@ -1953,7 +2114,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-button {
-      .svg-footer {
+      .v3d-svg-footer {
         path {
           fill: #eee;
         }
@@ -1961,7 +2122,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-button:hover {
-      .svg-footer {
+      .v3d-svg-footer {
         background-color: transparent;
         path {
           fill: #fff;
@@ -1970,7 +2131,7 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
 
     .v3d-button:active {
-      .svg-footer {
+      .v3d-svg-footer {
         background-color: transparent;
         path {
           fill: #fff;
@@ -2033,10 +2194,10 @@ $footerAlarm: rgba(255, 30, 30, 60%);
     }
   }
 
-  .svg-footer {
+  .v3d-svg-footer {
     width: 16px;
     height: 16px;
-    display: inline !important;
+    display: block !important;
     path {
       transition: fill 0.1s;
       fill: #aaa;
